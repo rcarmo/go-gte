@@ -125,7 +125,7 @@ dotq4_done:
     RET
 
 // func LinearQ4(y, x, w, bias unsafe.Pointer, seqLen, inDim, outDim int)
-TEXT ·LinearQ4(SB), NOSPLIT, $0-56
+TEXT ·LinearQ4(SB), NOSPLIT|NOFRAME, $0-56
     MOVQ    y+0(FP), R8          // R8 = y
     MOVQ    x+8(FP), R9          // R9 = x
     MOVQ    w+16(FP), R10        // R10 = w
@@ -159,7 +159,8 @@ linq4_out:
     // Compute dot product: DotQ4(x_row, w_row, nBlocks)
     MOVQ    R9, SI               // SI = x_row pointer
     MOVQ    DI, AX               // AX = w_row pointer
-    MOVQ    R15, BP              // BP = nBlocks counter
+    MOVQ    R13, R15             // R15 = inDim
+    SHRQ    $5, R15              // R15 = nBlocks counter
     VXORPS  Y0, Y0, Y0          // Y0 = accumulator
 
 linq4_block:
@@ -197,7 +198,7 @@ linq4_block:
 
     ADDQ    $20, AX
     ADDQ    $128, SI
-    DECQ    BP
+    DECQ    R15
     JNZ     linq4_block
 
     // Horizontal sum Y0 → X0
@@ -213,9 +214,9 @@ linq4_block:
     TESTQ   R11, R11
     JZ      linq4_nobias
     // bias offset = (outDim - CX) * 4
-    MOVQ    R14, BP
-    SUBQ    CX, BP
-    ADDSS   (R11)(BP*4), X0
+    MOVQ    R14, AX
+    SUBQ    CX, AX
+    ADDSS   (R11)(AX*4), X0
 
 linq4_nobias:
     MOVSS   X0, (DX)            // store y[o]
